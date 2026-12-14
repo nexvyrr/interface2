@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TextService = game:GetService("TextService")
 local ContextActionService = game:GetService("ContextActionService")
@@ -206,47 +207,115 @@ local function Tween(o, t, props, style, dir)
     end
     return tw
 end
-local function SlideIn(obj, fades, delay, dx, dur)
-    local home = obj.Position
-    local bases = {}
+-- Motor de animacion de entrada: un solo bucle, easing quintico, fundidos suaves.
+local MotionActive, MotionConn = {}, nil
+local function MotionStep()
+    local now = os.clock()
+    for i = #MotionActive, 1, -1 do
+        local a = MotionActive[i]
+        if a.done then
+            table.remove(MotionActive, i)
+        else
+            local t = now - a.t0
+            if t >= 0 then
+                local p = math.min(t / a.dur, 1)
+                local e = 1 - (1 - p) ^ 5
+                local pf = math.min(t / (a.dur * 0.72), 1)
+                local ef = pf * pf * (3 - 2 * pf)
+                if a.obj then
+                    local h = a.home
+                    a.obj.Position = UDim2.new(h.X.Scale, h.X.Offset + a.dx * (1 - e), h.Y.Scale, h.Y.Offset + a.dy * (1 - e))
+                end
+                for j, f in ipairs(a.fades) do
+                    f[1][f[2]] = 1 - (1 - a.bases[j]) * ef
+                end
+                if p >= 1 then
+                    a.done = true
+                    if a.obj then
+                        a.obj.Position = a.home
+                    end
+                    for j, f in ipairs(a.fades) do
+                        f[1][f[2]] = a.bases[j]
+                    end
+                    table.remove(MotionActive, i)
+                end
+            end
+        end
+    end
+    if #MotionActive == 0 and MotionConn then
+        MotionConn:Disconnect()
+        MotionConn = nil
+    end
+end
+local function SlideIn(obj, fades, delay, dx, dur, dy)
+    dx, dy, dur = dx or 0, dy or 0, dur or 0.5
+    local a = {
+        obj = obj, home = obj and obj.Position, fades = fades, bases = {},
+        dx = dx, dy = dy, dur = dur, t0 = os.clock() + (delay or 0), done = false,
+    }
     for i, f in ipairs(fades) do
-        bases[i] = f[1][f[2]]
+        a.bases[i] = f[1][f[2]]
         f[1][f[2]] = 1
     end
-    local sign = dx < 0 and -1 or 1
-    obj.Position = UDim2.new(home.X.Scale + sign, home.X.Offset + dx, home.Y.Scale, home.Y.Offset)
-    local state = { done = false, tws = {} }
-    state.thread = task.delay(delay, function()
-        if state.done then
-            return
-        end
-        obj.Position = UDim2.new(home.X.Scale, home.X.Offset + dx, home.Y.Scale, home.Y.Offset)
-        local move = TweenService:Create(obj, TweenInfo.new(dur, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = home })
-        move.Completed:Connect(function()
-            state.done = true
-        end)
-        state.tws[1] = move
-        move:Play()
-        for i, f in ipairs(fades) do
-            local tw = TweenService:Create(f[1], TweenInfo.new(dur * 0.85, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { [f[2]] = bases[i] })
-            state.tws[#state.tws + 1] = tw
-            tw:Play()
-        end
-    end)
+    if obj then
+        local h = a.home
+        obj.Position = UDim2.new(h.X.Scale, h.X.Offset + dx, h.Y.Scale, h.Y.Offset + dy)
+    end
+    table.insert(MotionActive, a)
+    if not MotionConn then
+        MotionConn = RunService.RenderStepped:Connect(MotionStep)
+    end
     return function()
-        if state.done then
+        if a.done then
             return
         end
-        state.done = true
-        pcall(task.cancel, state.thread)
-        for _, tw in ipairs(state.tws) do
-            tw:Cancel()
+        a.done = true
+        if obj then
+            obj.Position = a.home
         end
-        obj.Position = home
         for i, f in ipairs(fades) do
-            f[1][f[2]] = bases[i]
+            f[1][f[2]] = a.bases[i]
         end
     end
+end
+-- Recolecta todo lo que tiene transparencia dentro de un elemento para que
+-- aparezca completo (fondo, texto, iconos, trazos) y no a pedazos.
+local function CollectFades(root, list, limit)
+    local seen = {}
+    for _, f in ipairs(list) do
+        seen[f[1]] = seen[f[1]] or {}
+        seen[f[1]][f[2]] = true
+    end
+    local count, max = 0, limit or 90
+    for _, d in ipairs(root:GetDescendants()) do
+        if count >= max then
+            break
+        end
+        local props
+        if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+            props = { "TextTransparency", "BackgroundTransparency" }
+        elseif d:IsA("ImageLabel") or d:IsA("ImageButton") then
+            props = { "ImageTransparency", "BackgroundTransparency" }
+        elseif d:IsA("GuiObject") then
+            props = { "BackgroundTransparency" }
+        elseif d:IsA("UIStroke") then
+            props = { "Transparency" }
+        end
+        if props then
+            for _, pr in ipairs(props) do
+                if not (seen[d] and seen[d][pr]) then
+                    local ok, v = pcall(function() return d[pr] end)
+                    if ok and type(v) == "number" and v < 0.995 then
+                        list[#list + 1] = { d, pr }
+                        seen[d] = seen[d] or {}
+                        seen[d][pr] = true
+                        count = count + 1
+                    end
+                end
+            end
+        end
+    end
+    return list
 end
 local function FitText(label, minSize, scaleFn)
     minSize = minSize or 9
@@ -886,221 +955,7 @@ local function BuildIcon(holder, kind, px)
     end
 end
 
-local RunService = game:GetService("RunService")
 NexvyrLibrary.PCIcons = true
-local FirePalettes = {
-    Real = {
-        Outer = { "#b80f00", "#ff4a00", "#ff9400" },
-        Mid = { "#ff5f00", "#ffa000", "#ffd02e" },
-        Core = { "#ffbf2e", "#ffee9e", "#ffffff" },
-        Glow = Color3.fromRGB(255, 92, 14),
-        Ember = Color3.fromRGB(255, 170, 54),
-    },
-    Violet = {
-        Outer = { "#35105e", "#7430c8", "#b67cff" },
-        Mid = { "#7b3de0", "#b985ff", "#e4c8ff" },
-        Core = { "#d4aaff", "#f6e6ff", "#ffffff" },
-        Glow = Color3.fromRGB(150, 70, 235),
-        Ember = Color3.fromRGB(214, 170, 255),
-    },
-}
-local function FireGradient(parent, hexes, tipAlpha)
-    New("UIGradient", {
-        Rotation = 90,
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromHex(hexes[1])),
-            ColorSequenceKeypoint.new(0.5, Color3.fromHex(hexes[2])),
-            ColorSequenceKeypoint.new(1, Color3.fromHex(hexes[3])),
-        }),
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.4, tipAlpha),
-            NumberSequenceKeypoint.new(1, 0),
-        }),
-        Parent = parent,
-    })
-end
--- Fuego animado frame a frame: lenguas de llama que nacen, crecen, se
--- agitan y mueren alrededor de un rectangulo, mas brasas que suben.
-local function BuildFire(parent, o)
-    local pal = type(o.Palette) == "table" and o.Palette or FirePalettes[o.Palette] or FirePalettes.Real
-    local rng = Random.new(o.Seed or 1337)
-    local spacing = o.Spacing or 24
-    local H = o.Height or 56
-    local holder = New("Frame", {
-        Name = "NexvyrFire",
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        Size = UDim2.fromScale(1, 1),
-        ZIndex = o.ZIndex or 0,
-        Visible = false,
-        Parent = parent,
-    })
-    local function glowLayer(extra)
-        return New("ImageLabel", {
-            BackgroundTransparency = 1,
-            Image = "rbxassetid://6014261993",
-            ImageColor3 = pal.Glow,
-            ImageTransparency = 1,
-            ScaleType = Enum.ScaleType.Slice,
-            SliceCenter = Rect.new(49, 49, 450, 450),
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.new(1, extra, 1, extra),
-            Parent = holder,
-        })
-    end
-    local glowOuter = glowLayer((o.GlowSize or 70) * 1.5)
-    local glowInner = glowLayer((o.GlowSize or 70) * 0.5)
-    local tongues = {}
-    for i = 1, o.Pool do
-        local outer = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            BackgroundColor3 = Color3.new(1, 1, 1),
-            BorderSizePixel = 0,
-            Size = UDim2.fromOffset(4, 4),
-            Visible = false,
-            Parent = holder,
-        })
-        New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = outer })
-        FireGradient(outer, pal.Outer, 0.45)
-        local mid = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 1),
-            BackgroundColor3 = Color3.new(1, 1, 1),
-            BorderSizePixel = 0,
-            Position = UDim2.fromScale(0.5, 0.96),
-            Size = UDim2.fromScale(0.62, 0.72),
-            Parent = outer,
-        })
-        New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = mid })
-        FireGradient(mid, pal.Mid, 0.25)
-        local core = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 1),
-            BackgroundColor3 = Color3.new(1, 1, 1),
-            BorderSizePixel = 0,
-            Position = UDim2.fromScale(0.5, 0.95),
-            Size = UDim2.fromScale(0.3, 0.42),
-            Parent = outer,
-        })
-        New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = core })
-        FireGradient(core, pal.Core, 0.05)
-        tongues[i] = {
-            frame = outer,
-            phase = rng:NextNumber(),
-            speed = 1 / rng:NextNumber(0.55, 1.15),
-            peak = rng:NextNumber(0.7, 1.25),
-            jit = 0,
-            cyc = -1,
-            side = rng:NextInteger(0, 1) * 2 - 1,
-            wob = rng:NextNumber(2, 5),
-        }
-    end
-    local embers = {}
-    for i = 1, o.Embers or 0 do
-        local e = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            BackgroundColor3 = pal.Ember,
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Size = UDim2.fromOffset(2, 2),
-            Parent = holder,
-        })
-        New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = e })
-        embers[i] = {
-            frame = e, phase = rng:NextNumber(), speed = 1 / rng:NextNumber(1.3, 2.6),
-            u = rng:NextNumber(), drift = rng:NextNumber(-1, 1), size = rng:NextNumber(1.6, 3.2), cyc = -1,
-        }
-    end
-    local sin, cos, floor, sqrt, abs, pi = math.sin, math.cos, math.floor, math.sqrt, math.abs, math.pi
-    local function Edge(u, w, h)
-        local d = (u % 1) * 2 * (w + h)
-        if d < w then
-            return d, 0
-        elseif d < w + h then
-            return w, d - w
-        elseif d < 2 * w + h then
-            return w - (d - w - h), h
-        end
-        return 0, h - (d - 2 * w - h)
-    end
-    local function Normal(x, y, w, h)
-        local rx, ry = (x - w / 2) / (w / 2), (y - h / 2) / (h / 2)
-        local nx = (rx < 0 and -1 or 1) * abs(rx) ^ 6
-        local ny = (ry < 0 and -1 or 1) * abs(ry) ^ 6
-        local m = sqrt(nx * nx + ny * ny)
-        if m < 1e-4 then
-            return 0, -1
-        end
-        return nx / m, ny / m
-    end
-    local fire = { Holder = holder }
-    function fire.Step(t, w, h, inten)
-        if inten <= 0.02 or w < 40 or h < 20 then
-            holder.Visible = false
-            return
-        end
-        holder.Visible = true
-        local n = math.clamp(floor(2 * (w + h) / spacing), 6, #tongues)
-        for i = 1, #tongues do
-            local tg = tongues[i]
-            local f = tg.frame
-            if i > n then
-                if f.Visible then f.Visible = false end
-            else
-                local life = t * tg.speed + tg.phase
-                local cyc = floor(life)
-                life = life - cyc
-                if cyc ~= tg.cyc then
-                    tg.cyc = cyc
-                    tg.jit = (rng:NextNumber() - 0.5) * 0.85 / n
-                    tg.peak = rng:NextNumber(0.7, 1.25)
-                end
-                local x, y = Edge((i - 0.5) / n + tg.jit, w, h)
-                local nx, ny = Normal(x, y, w, h)
-                local fx, fy = nx, ny - 0.6
-                local ratio = sqrt(fx * fx + fy * fy) / 1.6
-                local ang = math.deg(math.atan2(fx, -fy))
-                    + tg.side * sin(t * 3.1 + tg.phase * 9) * tg.wob
-                    + tg.side * (life - 0.5) * 12
-                local ux, uy = sin(math.rad(ang)), -cos(math.rad(ang))
-                local env = sin(pi * life)
-                local flick = 0.86 + 0.14 * sin(t * 21 + tg.phase * 37)
-                local len = H * (0.3 + 0.7 * ratio) * tg.peak * (env ^ 0.75) * flick * inten
-                if len < 2 then
-                    if f.Visible then f.Visible = false end
-                else
-                    local wid = math.max(5, spacing * 1.7 * (0.55 + 0.45 * env))
-                    local bx, by = x - nx * 3, y - ny * 3
-                    f.Visible = true
-                    f.Size = UDim2.fromOffset(wid, len)
-                    f.Position = UDim2.fromOffset(bx + ux * len / 2, by + uy * len / 2)
-                    f.Rotation = ang
-                end
-            end
-        end
-        local gl = (0.42 + 0.07 * sin(t * 9.3) + 0.05 * sin(t * 15.7 + 1.3)) * inten
-        glowOuter.ImageTransparency = 1 - gl * 0.55
-        glowInner.ImageTransparency = 1 - gl
-        for _, e in ipairs(embers) do
-            local life = t * e.speed + e.phase
-            local cyc = floor(life)
-            life = life - cyc
-            if cyc ~= e.cyc then
-                e.cyc = cyc
-                e.u = rng:NextNumber()
-                e.drift = rng:NextNumber(-1, 1)
-            end
-            local x, y = Edge(e.u, w, h)
-            local nx = Normal(x, y, w, h)
-            local s = e.size * (1 - life * 0.6)
-            local f = e.frame
-            f.Size = UDim2.fromOffset(s, s)
-            f.Position = UDim2.fromOffset(x + nx * life * 12 + sin(life * 6 + e.phase * 9) * e.drift * 16, y - life * H * 1.9)
-            f.BackgroundTransparency = 1 - (1 - life) * math.min(1, life * 10) * inten
-        end
-    end
-    return fire
-end
 function NexvyrLibrary:CreateWindow(cfg)
     cfg = cfg or {}
     table.clear(AnimTweens)
@@ -1133,25 +988,18 @@ function NexvyrLibrary:CreateWindow(cfg)
     local TitleText = cfg.Title or "NEXVYRHUB"
     local AuthorText = cfg.Author
     if AuthorText == nil then
-        AuthorText = "By 7.dui🇲🇽"
+        AuthorText = ""
     end
     if AuthorText == false then
         AuthorText = ""
     end
     local NexvyrStyle = cfg.Style == "Nexvyr" or cfg.Style == "Pegasus"
     local PhotoTabs = cfg.TabStyle == "Photo"
-    -- Fire = false | { Enabled, Palette = "Real"|"Violet", Spacing, Height, FloatHeight, Embers, FPS }
-    local FireCfg = cfg.Fire
-    local FireOn = FireCfg ~= false and not (type(FireCfg) == "table" and FireCfg.Enabled == false)
-    if type(FireCfg) ~= "table" then
-        FireCfg = {}
-    end
-    FireCfg.Palette = FireCfg.Palette or cfg.FirePalette
     local RedAccent = Color3.fromRGB(200, 168, 228)
-    local NexvyrBackground = "https://raw.githubusercontent.com/nexvyrr/funds-/main/fondo_ui.png"
+    local NexvyrBackground = "https://raw.githubusercontent.com/nexvyrr/interface2/main/fondo_ui.png"
     -- El fondo del usuario siempre manda; si no hay, se usa el fondo propio (procedural).
     local BackgroundSrc = cfg.Background or NexvyrBackground
-    local BackgroundTr = cfg.BackgroundImageTransparency or 0.1
+    local BackgroundTr = cfg.BackgroundImageTransparency or 0
     local DefaultSize = cfg.Size or UDim2.fromOffset(580, 460)
     local MinSize = cfg.MinSize or Vector2.new(560, 350)
     local MaxSize = cfg.MaxSize or Vector2.new(850, 560)
@@ -1294,7 +1142,7 @@ function NexvyrLibrary:CreateWindow(cfg)
             return UIS.Scale
         end)
     end
-    local SHADOW, PILL = 0.58, 0.88
+    local SHADOW, PILL = 0.74, 0.88
     local Shadow = New("ImageLabel", {
         Name = "NexvyrShadow",
         BackgroundTransparency = 1,
@@ -1304,8 +1152,8 @@ function NexvyrLibrary:CreateWindow(cfg)
         ScaleType = Enum.ScaleType.Slice,
         SliceCenter = Rect.new(49, 49, 450, 450),
         AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(0.5, 0, 0.5, 2),
-        Size = UDim2.new(1, 24, 1, 24),
+        Position = UDim2.new(0.5, 0, 0.5, 7),
+        Size = UDim2.new(1, 46, 1, 46),
         ZIndex = 0,
         Parent = Root,
     })
@@ -1354,9 +1202,6 @@ function NexvyrLibrary:CreateWindow(cfg)
         table.insert(AnimTweens, tw)
     end
     local borderStrokes = {}
-    if FireOn then
-        MainStroke.Enabled = false
-    end
     if NexvyrStyle then
         MainStroke.Enabled = false
         local function travelingBorder(thickness, base, peak)
@@ -1391,10 +1236,8 @@ function NexvyrLibrary:CreateWindow(cfg)
             table.insert(borderStrokes, stroke)
             return stroke
         end
-        if not FireOn then
-            travelingBorder(7, 1, 0.55)
-            travelingBorder(1.8, 0.9, 0)
-        end
+        travelingBorder(7, 1, 0.55)
+        travelingBorder(1.8, 0.9, 0)
     end
     local Ambient
     if cfg.Ambient ~= false then
@@ -1431,7 +1274,9 @@ function NexvyrLibrary:CreateWindow(cfg)
         Size = UDim2.fromScale(1, 1),
         Image = "",
         ImageTransparency = BackgroundTr,
-        ScaleType = Enum.ScaleType.Crop,
+        ScaleType = (cfg.BackgroundFit == "Fit" and Enum.ScaleType.Fit)
+            or (cfg.BackgroundFit == "Stretch" and Enum.ScaleType.Stretch)
+            or Enum.ScaleType.Crop,
         ZIndex = 0,
         Visible = false,
         Parent = Main,
@@ -1484,7 +1329,7 @@ function NexvyrLibrary:CreateWindow(cfg)
     local BgScrim = New("Frame", {
         Name = "NexvyrBackgroundScrim",
         BackgroundColor3 = Theme.Bg,
-        BackgroundTransparency = 0.45,
+        BackgroundTransparency = 1 - math.clamp(tonumber(cfg.BackgroundDim) or 0.2, 0, 1),
         BorderSizePixel = 0,
         Size = UDim2.fromScale(1, 1),
         ZIndex = 0,
@@ -1496,6 +1341,14 @@ function NexvyrLibrary:CreateWindow(cfg)
     function Window:SetBackgroundTransparency(tr)
         if BgLocked then return end
         BgImage.ImageTransparency = tr
+    end
+    function Window:SetBackgroundDim(d)
+        BgScrim.BackgroundTransparency = 1 - math.clamp(tonumber(d) or 0, 0, 1)
+    end
+    function Window:SetBackgroundFit(mode)
+        BgImage.ScaleType = (mode == "Fit" and Enum.ScaleType.Fit)
+            or (mode == "Stretch" and Enum.ScaleType.Stretch)
+            or Enum.ScaleType.Crop
     end
     function Window:SetBackground(src, tr)
         if Window.Destroyed or BgLocked then return end
@@ -1511,6 +1364,7 @@ function NexvyrLibrary:CreateWindow(cfg)
             BgImage.Image = ""
             DefaultBg.Visible = true
             BgScrim.Visible = false
+            if Window._sideScrim then Window._sideScrim.Visible = false end
             return
         end
         local function apply(asset)
@@ -1520,6 +1374,7 @@ function NexvyrLibrary:CreateWindow(cfg)
             BgImage.Visible = true
             DefaultBg.Visible = false
             BgScrim.Visible = true
+            if Window._sideScrim then Window._sideScrim.Visible = true end
         end
         if id then
             if AssetCache[id] then
@@ -1865,6 +1720,47 @@ function NexvyrLibrary:CreateWindow(cfg)
         ClipsDescendants = true,
         Parent = Body,
     })
+    do
+        local ss = New("Frame", {
+            Name = "NexvySideScrim",
+            Size = UDim2.new(0, SIDEBAR, 1, 0),
+            BackgroundColor3 = Theme.Bg,
+            BorderSizePixel = 0,
+            ZIndex = 0,
+            Visible = BgImage.Visible,
+            Parent = Body,
+        })
+        New("UIGradient", {
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.28),
+                NumberSequenceKeypoint.new(1, 0.55),
+            }),
+            Parent = ss,
+        })
+        Window._sideScrim = ss
+        local es = New("Frame", {
+            Name = "NexvyEmptyState",
+            BackgroundTransparency = 1,
+            Size = UDim2.fromScale(1, 1),
+            ZIndex = 3,
+            Visible = #Window.Tabs == 0,
+            Parent = Pages,
+        })
+        local eic = New("ImageLabel", {
+            BackgroundTransparency = 1,
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(44, 44),
+            ImageColor3 = Theme.Sub,
+            ImageTransparency = 0.15,
+            ZIndex = 3,
+            Parent = es,
+        })
+        if not ApplyIcon(eic, "layout-grid") then
+            eic:Destroy()
+        end
+        Window._empty = es
+    end
     if PhotoTabs then
         local sideShade = New("Frame", {
             Name = "NexvyrSideShade",
@@ -2278,51 +2174,6 @@ function NexvyrLibrary:CreateWindow(cfg)
         end
         floatLabel.Text = tostring(text or "")
     end
-    if FireOn then
-        Window.FireEnabled = true
-        local palName = FireCfg.Palette or "Real"
-        local fSpacing = FireCfg.Spacing or 24
-        local winPool = math.clamp(math.ceil(2 * (MaxSize.X + MaxSize.Y) / fSpacing), 12, 150)
-        local winFire = BuildFire(Root, {
-            Palette = palName, Pool = winPool, Spacing = fSpacing, Height = FireCfg.Height or 58,
-            Embers = FireCfg.Embers or 16, ZIndex = 0, Seed = 11, GlowSize = 70,
-        })
-        local floatFire = BuildFire(Gui, {
-            Palette = palName, Pool = 40, Spacing = 11, Height = FireCfg.FloatHeight or 24,
-            Embers = 6, ZIndex = 4, Seed = 29, GlowSize = 36,
-        })
-        floatFire.Holder.Size = UDim2.fromOffset(FLOAT_W, FLOAT_H)
-        local acc, interval = 0, 1 / (FireCfg.FPS or 30)
-        Conn(RunService.Heartbeat, function(dt)
-            acc = acc + dt
-            if acc < interval then
-                return
-            end
-            acc = 0
-            if Window.Destroyed then
-                return
-            end
-            local t = os.clock()
-            local wi = Window.FireEnabled and (1 - Main.GroupTransparency) or 0
-            if Root.Visible and wi > 0.02 then
-                local sc = UIS.Scale
-                local abs = Root.AbsoluteSize
-                winFire.Step(t, abs.X / sc, abs.Y / sc, wi)
-            else
-                winFire.Holder.Visible = false
-            end
-            local fi = Window.FireEnabled and (1 - Float.GroupTransparency) or 0
-            if Float.Visible and fi > 0.02 then
-                local ap, fs, gp = Float.AbsolutePosition, Float.AbsoluteSize, Gui.AbsolutePosition
-                local hd = floatFire.Holder
-                hd.Position = UDim2.fromOffset(ap.X - gp.X, ap.Y - gp.Y)
-                hd.Size = UDim2.fromOffset(fs.X, fs.Y)
-                floatFire.Step(t, fs.X, fs.Y, fi)
-            else
-                floatFire.Holder.Visible = false
-            end
-        end)
-    end
     local TokenNames = {
         "Bg", "Panel", "Element", "ElementHover", "Off", "Text", "Sub", "Accent",
         "Gold", "Danger", "Success", "Warning", "Info", "Border", "Muted",
@@ -2427,9 +2278,6 @@ function NexvyrLibrary:CreateWindow(cfg)
         end
         if typeof(e.ShadowColor) == "Color3" then
             Shadow.ImageColor3 = e.ShadowColor
-        end
-        if e.Fire ~= nil then
-            Window.FireEnabled = e.Fire ~= false
         end
         if e.Ambient ~= nil and Ambient then
             Ambient.Visible = e.Ambient ~= false
@@ -2541,6 +2389,7 @@ function NexvyrLibrary:CreateWindow(cfg)
             end
         end
     end
+    local UiAlpha = math.clamp(tonumber(cfg.Transparency) or 0, 0, 0.85)
     local function StopFade()
         Stop(Root)
         Stop(UIS)
@@ -2555,9 +2404,13 @@ function NexvyrLibrary:CreateWindow(cfg)
         local base = restPos or Root.Position
         fadeBase = base
         StopFade()
-        Root.Position = UDim2.new(base.X.Scale, base.X.Offset, base.Y.Scale, base.Y.Offset + 22)
-        Tween(Root, t, { Position = base }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-        Tween(Main, t * 0.8, { GroupTransparency = 0 }, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+        Fit()
+        local sBase = UIS.Scale
+        UIS.Scale = sBase * 0.955
+        Tween(UIS, t * 1.15, { Scale = sBase }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        Root.Position = UDim2.new(base.X.Scale, base.X.Offset, base.Y.Scale, base.Y.Offset + 26)
+        Tween(Root, t * 1.15, { Position = base }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        Tween(Main, t * 0.8, { GroupTransparency = UiAlpha }, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
         Tween(MainStroke, t * 0.8, { Transparency = 0 }, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
         Tween(Shadow, t, { ImageTransparency = SHADOW }, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
         Tween(Pill, t, { BackgroundTransparency = PILL })
@@ -2567,7 +2420,8 @@ function NexvyrLibrary:CreateWindow(cfg)
                 return
             end
             fadeBusy = false
-            Main.GroupTransparency = 0
+            Fit()
+            Main.GroupTransparency = UiAlpha
             MainStroke.Transparency = 0
             Shadow.ImageTransparency = SHADOW
             Root.Position = base
@@ -2581,10 +2435,21 @@ function NexvyrLibrary:CreateWindow(cfg)
         Tween(Root, t, {
             Position = UDim2.new(restPos.X.Scale, restPos.X.Offset, restPos.Y.Scale, restPos.Y.Offset + 18),
             }, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
+        Tween(UIS, t, { Scale = UIS.Scale * 0.97 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
         Tween(Main, t, { GroupTransparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
         Tween(MainStroke, t * 0.8, { Transparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
         Tween(Shadow, t, { ImageTransparency = 1 }, Enum.EasingStyle.Sine)
         Tween(Pill, t * 0.6, { BackgroundTransparency = 1 })
+    end
+    function Window:SetTransparency(t)
+        UiAlpha = math.clamp(tonumber(t) or 0, 0, 0.85)
+        if Window.Destroyed or Window.Hidden or Window._booting or fadeBusy then
+            return
+        end
+        Tween(Main, 0.28, { GroupTransparency = UiAlpha }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    end
+    function Window:GetTransparency()
+        return UiAlpha
     end
     function Window:Minimize()
         if Window.Hidden or Window.Destroyed or busy then
@@ -2608,6 +2473,7 @@ function NexvyrLibrary:CreateWindow(cfg)
                 return
             end
             StopFade()
+            Fit()
             Main.GroupTransparency = 1
             MainStroke.Transparency = 1
             Shadow.ImageTransparency = 1
@@ -2664,7 +2530,7 @@ function NexvyrLibrary:CreateWindow(cfg)
             FadeIn(0.45)
             for _, t in ipairs(Window.Tabs) do
                 if t.Selected then
-                    pcall(t._Replay, t, 0.12)
+                    pcall(t._Replay, t, 0.2)
                 end
             end
             Window:_ReplayTabs()
@@ -3167,18 +3033,37 @@ function NexvyrLibrary:CreateWindow(cfg)
         if Window.Destroyed or Window.Hidden or not CanAnimate() then
             return
         end
+        local items = {}
         for i, t in ipairs(Window.Tabs) do
-            if i > 12 then
+            if t._inner and t._inner.Parent then
+                items[#items + 1] = { obj = t._inner, root = t._inner, fx = t._fx, y = t._inner.AbsolutePosition.Y, i = i }
+            end
+        end
+        for j, s in ipairs(Window._secFx or {}) do
+            if s.obj.Parent then
+                items[#items + 1] = { obj = s.obj, root = s.root, y = s.root.AbsolutePosition.Y, i = 1000 + j }
+            end
+        end
+        table.sort(items, function(a, b)
+            if a.y ~= b.y then
+                return a.y < b.y
+            end
+            return a.i < b.i
+        end)
+        for n, it in ipairs(items) do
+            if n > 16 then
                 break
             end
-            local fades = { { t._label, "TextTransparency" } }
-            if t._icon then
-                fades[2] = { t._icon, "ImageTransparency" }
-            end
-            for _, f in ipairs(t._fx or {}) do
+            local fades = {}
+            for _, f in ipairs(it.fx or {}) do
                 fades[#fades + 1] = f
             end
-            tabRc[#tabRc + 1] = SlideIn(t._inner, fades, (i - 1) * 0.05, -22, 0.5)
+            if it.root ~= it.obj then
+                fades[#fades + 1] = { it.root, "BackgroundTransparency" }
+            end
+            fades[#fades + 1] = { it.obj, "BackgroundTransparency" }
+            CollectFades(it.root, fades)
+            tabRc[#tabRc + 1] = SlideIn(it.obj, fades, 0.08 + math.min((n - 1) * 0.045, 0.5), -18, 0.6, 0)
         end
     end
     local tabOrder = 0
@@ -3654,9 +3539,15 @@ function NexvyrLibrary:CreateWindow(cfg)
                 LayoutOrder = self._order,
                 Parent = self.Page,
             })
-            table.insert(self._slots, { slot = h })
             New("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 2), Parent = h })
-            New("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, Parent = h })
+            local hin = New("Frame", {
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                Parent = h,
+            })
+            table.insert(self._slots, { slot = h, inner = hin })
+            New("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder, Parent = hin })
             local l = New("TextLabel", {
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 0),
@@ -3669,7 +3560,7 @@ function NexvyrLibrary:CreateWindow(cfg)
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextWrapped = true,
                 LayoutOrder = 1,
-                Parent = h,
+                Parent = hin,
             })
             local sl = New("TextLabel", {
                 BackgroundTransparency = 1,
@@ -3684,7 +3575,7 @@ function NexvyrLibrary:CreateWindow(cfg)
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextWrapped = true,
                 LayoutOrder = 2,
-                Parent = h,
+                Parent = hin,
             })
             return {
                 SetTitle = function(_, t) l.Text = t end,
@@ -5226,7 +5117,8 @@ function NexvyrLibrary:CreateWindow(cfg)
             local kicker = New("TextLabel", {
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, -20, 0, 14),
-                Text = "AHORA SUENA",
+                Text = "",
+                Visible = false,
                 Font = Fonts.Label,
                 TextSize = 11,
                 TextColor3 = Theme.Sub,
@@ -6084,7 +5976,8 @@ function NexvyrLibrary:CreateWindow(cfg)
                 LayoutOrder = self._order,
                 Parent = self.Page,
             })
-            table.insert(self._slots, { slot = wrap })
+            local gEntry = { slot = wrap }
+            table.insert(self._slots, gEntry)
             New("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = wrap })
             local head = New("TextButton", {
                 Text = "",
@@ -6094,6 +5987,7 @@ function NexvyrLibrary:CreateWindow(cfg)
                 LayoutOrder = 1,
                 Parent = wrap,
             })
+            gEntry.fadeRoot = head
             local hbg = New("Frame", {
                 Size = UDim2.fromScale(1, 1),
                 BackgroundColor3 = Theme.Element,
@@ -6554,14 +6448,28 @@ function NexvyrLibrary:CreateWindow(cfg)
                 return
             end
             local n = 0
+            local function shown(slot)
+                local o = slot
+                while o and o ~= self.Page do
+                    if o:IsA("GuiObject") and not o.Visible then
+                        return false
+                    end
+                    o = o.Parent
+                end
+                return o == self.Page
+            end
             for _, e in ipairs(self._slots) do
                 local inner = e.inner
-                if inner and inner.Parent and e.slot.Visible then
+                local root = inner or e.fadeRoot
+                if root and root.Parent and e.slot.Parent and shown(e.slot) then
                     n = n + 1
-                    if n > 24 then
+                    if n > 26 then
                         break
                     end
-                    local fades = { { inner, "BackgroundTransparency" } }
+                    local fades = {}
+                    if inner then
+                        fades[#fades + 1] = { inner, "BackgroundTransparency" }
+                    end
                     if e.stroke then
                         fades[#fades + 1] = { e.stroke, "Transparency" }
                     end
@@ -6574,8 +6482,9 @@ function NexvyrLibrary:CreateWindow(cfg)
                     if e.desc then
                         fades[#fades + 1] = { e.desc, "TextTransparency" }
                     end
-                    local delay = (extra or 0) + (n - 1) * 0.04
-                    self._rc[#self._rc + 1] = SlideIn(inner, fades, delay, 26, 0.42)
+                    CollectFades(root, fades)
+                    local delay = (extra or 0) + math.min((n - 1) * 0.034, 0.4)
+                    self._rc[#self._rc + 1] = SlideIn(inner, fades, delay, 0, 0.62, 16)
                     if e.reveal then
                         e.reveal(delay)
                     end
@@ -6601,7 +6510,7 @@ function NexvyrLibrary:CreateWindow(cfg)
             end
             Page.Visible = true
             if self._Visibility then self:_Visibility() end
-            self:_Replay(0.02)
+            self:_Replay(0.03)
         end
         function Tab:_Deselect()
             if not self.Selected then
@@ -6653,6 +6562,9 @@ function NexvyrLibrary:CreateWindow(cfg)
             end
             btn:Destroy()
             Page:Destroy()
+            if Window._empty then
+                Window._empty.Visible = #Window.Tabs == 0
+            end
         end
         btn.MouseEnter:Connect(function()
             if not Tab.Selected then
@@ -6679,6 +6591,9 @@ function NexvyrLibrary:CreateWindow(cfg)
             Tab:Lock()
         end
         table.insert(Window.Tabs, Tab)
+        if Window._empty then
+            Window._empty.Visible = false
+        end
         if #Window.Tabs == 1 and not cfg.DeferSelect and not Window._deferOpen then
             task.defer(function()
                 SelectTab(Tab)
@@ -6811,6 +6726,8 @@ function NexvyrLibrary:CreateWindow(cfg)
             Parent = head,
         })
         FitLabel(label, 9)
+        Window._secFx = Window._secFx or {}
+        table.insert(Window._secFx, { obj = label, root = head })
         local chev = New("Frame", {
             AnchorPoint = Vector2.new(1, 0.5),
             Position = UDim2.new(1, -6, 0.5, 0),
@@ -6914,12 +6831,14 @@ function NexvyrLibrary:CreateWindow(cfg)
         if not Window.Hidden then FadeIn(MotionEnabled and 0.45 or 0) end
         for _, t in ipairs(Window.Tabs) do if t._Visibility then t:_Visibility() end end
         if not Window.Hidden then
-            for _, t in ipairs(Window.Tabs) do
-                if t.Selected then
-                    t:_Replay(0.1)
+            pcall(function()
+                for _, t in ipairs(Window.Tabs) do
+                    if t.Selected then
+                        t:_Replay(0.2)
+                    end
                 end
-            end
-            Window:_ReplayTabs()
+                Window:_ReplayTabs()
+            end)
         end
     end
     if not Window._deferOpen then task.defer(function() Window:FinishInitialization() end) end
