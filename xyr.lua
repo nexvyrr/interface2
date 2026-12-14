@@ -8,34 +8,34 @@ local CoreGui = game:GetService("CoreGui")
 local LocalPlayer = Players.LocalPlayer
 local NexvyrLibrary = { Debug = false, UIRevision = 2 }
 local Theme = {
-    Bg = Color3.fromHex("#07050a"),
-    Panel = Color3.fromHex("#0f0b14"),
-    Element = Color3.fromHex("#0f0b14"),
-    ElementHover = Color3.fromHex("#17111d"),
-    Off = Color3.fromHex("#2b2233"),
-    Text = Color3.fromHex("#f3ecf8"),
-    Sub = Color3.fromHex("#a08fb0"),
-    Accent = Color3.fromHex("#f3ecf8"),
-    Gold = Color3.fromHex("#c8a8e4"),
-    Danger = Color3.fromRGB(206, 122, 156),
-    Success = Color3.fromHex("#f3ecf8"),
-    Warning = Color3.fromRGB(206, 186, 222),
-    Info = Color3.fromHex("#c8a8e4"),
-    Border = Color3.fromHex("#a08fb0"),
-    Muted = Color3.fromHex("#6b5b7a"),
+    Bg = Color3.fromHex("#070506"),
+    Panel = Color3.fromHex("#0f0a0b"),
+    Element = Color3.fromHex("#0f0a0b"),
+    ElementHover = Color3.fromHex("#1b1113"),
+    Off = Color3.fromHex("#2f2124"),
+    Text = Color3.fromHex("#f7efef"),
+    Sub = Color3.fromHex("#b09a9e"),
+    Accent = Color3.fromHex("#d4243b"),
+    Gold = Color3.fromHex("#ef6b7d"),
+    Danger = Color3.fromRGB(230, 96, 110),
+    Success = Color3.fromHex("#f7efef"),
+    Warning = Color3.fromRGB(236, 176, 140),
+    Info = Color3.fromHex("#ef6b7d"),
+    Border = Color3.fromHex("#b09a9e"),
+    Muted = Color3.fromHex("#75595e"),
 }
 NexvyrLibrary.Themes = {
     Nexvyr = {},
     Dark = {
-        Bg = Color3.fromHex("#07050a"), Panel = Color3.fromHex("#0f0b14"), Element = Color3.fromHex("#0f0b14"),
-        ElementHover = Color3.fromHex("#17111d"), Off = Color3.fromHex("#2b2233"), Text = Color3.fromHex("#f3ecf8"),
-        Sub = Color3.fromHex("#a08fb0"), Accent = Color3.fromHex("#f3ecf8"), Gold = Color3.fromHex("#c8a8e4"),
-        Border = Color3.fromHex("#a08fb0"), Muted = Color3.fromHex("#6b5b7a"),
+        Bg = Color3.fromHex("#070506"), Panel = Color3.fromHex("#0f0a0b"), Element = Color3.fromHex("#0f0a0b"),
+        ElementHover = Color3.fromHex("#1b1113"), Off = Color3.fromHex("#2f2124"), Text = Color3.fromHex("#f7efef"),
+        Sub = Color3.fromHex("#b09a9e"), Accent = Color3.fromHex("#d4243b"), Gold = Color3.fromHex("#ef6b7d"),
+        Border = Color3.fromHex("#b09a9e"), Muted = Color3.fromHex("#75595e"),
     },
     Midnight = {
-        Bg = Color3.fromRGB(8, 6, 12), Panel = Color3.fromRGB(15, 11, 21), Element = Color3.fromRGB(21, 15, 29),
-        ElementHover = Color3.fromRGB(31, 23, 42), Off = Color3.fromRGB(48, 37, 62), Text = Color3.fromRGB(238, 228, 246),
-        Sub = Color3.fromRGB(150, 134, 170), Accent = Color3.fromRGB(200, 168, 228), Gold = Color3.fromRGB(222, 190, 236),
+        Bg = Color3.fromRGB(7, 5, 6), Panel = Color3.fromRGB(18, 11, 13), Element = Color3.fromRGB(22, 14, 16),
+        ElementHover = Color3.fromRGB(36, 22, 26), Off = Color3.fromRGB(56, 38, 42), Text = Color3.fromRGB(247, 238, 238),
+        Sub = Color3.fromRGB(172, 146, 150), Accent = Color3.fromRGB(212, 36, 59), Gold = Color3.fromRGB(239, 107, 125),
     },
 }
 local NexvyrDefaultTheme = {}
@@ -102,7 +102,7 @@ end
 local function Chrome(label, animate)
     label.TextColor3 = Color3.fromRGB(255, 255, 255)
     New("UIStroke", {
-        Color = Color3.fromHex("#0c0812"),
+        Color = Color3.fromHex("#0e0709"),
         Thickness = 1,
         Transparency = 0.2,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
@@ -113,12 +113,12 @@ local function Chrome(label, animate)
         Rotation = 90,
         Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, Color3.fromHex("#FFFFFF")),
-            ColorSequenceKeypoint.new(0.3, Color3.fromHex("#e9ddf3")),
-            ColorSequenceKeypoint.new(0.47, Color3.fromHex("#9d8bb0")),
-            ColorSequenceKeypoint.new(0.5, Color3.fromHex("#2e2438")),
-            ColorSequenceKeypoint.new(0.53, Color3.fromHex("#f1e6fa")),
-            ColorSequenceKeypoint.new(0.78, Color3.fromHex("#b8a6c9")),
-            ColorSequenceKeypoint.new(1, Color3.fromHex("#f8f1fd")),
+            ColorSequenceKeypoint.new(0.3, Color3.fromHex("#f0e2e3")),
+            ColorSequenceKeypoint.new(0.47, Color3.fromHex("#b09296")),
+            ColorSequenceKeypoint.new(0.5, Color3.fromHex("#3a2428")),
+            ColorSequenceKeypoint.new(0.53, Color3.fromHex("#f8ecec")),
+            ColorSequenceKeypoint.new(0.78, Color3.fromHex("#c8a8ad")),
+            ColorSequenceKeypoint.new(1, Color3.fromHex("#fff5f5")),
         }),
         Parent = label,
     })
@@ -995,7 +995,7 @@ function NexvyrLibrary:CreateWindow(cfg)
     end
     local NexvyrStyle = cfg.Style == "Nexvyr" or cfg.Style == "Pegasus"
     local PhotoTabs = cfg.TabStyle == "Photo"
-    local RedAccent = Color3.fromRGB(200, 168, 228)
+    local RedAccent = Color3.fromRGB(212, 36, 59)
     local NexvyrBackground = "https://raw.githubusercontent.com/nexvyrr/interface2/main/fondo_ui.png"
     -- El fondo del usuario siempre manda; si no hay, se usa el fondo propio (procedural).
     local BackgroundSrc = cfg.Background or NexvyrBackground
@@ -1283,7 +1283,7 @@ function NexvyrLibrary:CreateWindow(cfg)
     })
     local DefaultBg = New("Frame", {
         Name = "NexvyrDefaultBackground",
-        BackgroundColor3 = Color3.fromHex("#0d0912"),
+        BackgroundColor3 = Color3.fromHex("#0e0708"),
         BorderSizePixel = 0,
         ClipsDescendants = true,
         Size = UDim2.fromScale(1, 1),
@@ -1293,9 +1293,9 @@ function NexvyrLibrary:CreateWindow(cfg)
     New("UIGradient", {
         Rotation = 90,
         Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromHex("#1c1325")),
-            ColorSequenceKeypoint.new(0.6, Color3.fromHex("#0c0911")),
-            ColorSequenceKeypoint.new(1, Color3.fromHex("#060408")),
+            ColorSequenceKeypoint.new(0, Color3.fromHex("#2a0f15")),
+            ColorSequenceKeypoint.new(0.6, Color3.fromHex("#0d0708")),
+            ColorSequenceKeypoint.new(1, Color3.fromHex("#050304")),
         }),
         Parent = DefaultBg,
     })
@@ -1307,7 +1307,7 @@ function NexvyrLibrary:CreateWindow(cfg)
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.fromScale(0.9, 0.06),
                 Size = UDim2.fromOffset(d, d),
-                BackgroundColor3 = Color3.fromHex("#8f6fb0"),
+                BackgroundColor3 = Color3.fromHex("#c4283c"),
                 BackgroundTransparency = 1 - 0.32 / layers,
                 BorderSizePixel = 0,
                 Parent = DefaultBg,
@@ -1319,7 +1319,7 @@ function NexvyrLibrary:CreateWindow(cfg)
             New("Frame", {
                 Position = UDim2.fromScale(rs:NextNumber(), rs:NextNumber()),
                 Size = UDim2.fromOffset(s, s),
-                BackgroundColor3 = Color3.fromHex("#f3ecf8"),
+                BackgroundColor3 = Color3.fromHex("#f7efef"),
                 BackgroundTransparency = rs:NextNumber(0.55, 0.9),
                 BorderSizePixel = 0,
                 Parent = DefaultBg,
@@ -1571,9 +1571,9 @@ function NexvyrLibrary:CreateWindow(cfg)
             end)
             return b
         end
-        BtnClose = dot(16, Color3.fromRGB(214, 126, 160))
-        BtnMin = dot(37, Color3.fromRGB(196, 166, 226))
-        BtnMax = dot(58, Color3.fromRGB(206, 200, 222))
+        BtnClose = dot(16, Color3.fromRGB(214, 70, 84))
+        BtnMin = dot(37, Color3.fromRGB(232, 150, 120))
+        BtnMax = dot(58, Color3.fromRGB(214, 190, 192))
         MaxHolder = New("Frame", { Visible = false, Parent = Top })
     else
         BtnMin = CtrlButton(1, "min")
@@ -1785,7 +1785,7 @@ function NexvyrLibrary:CreateWindow(cfg)
                 Name = "NexvyrLogo",
                 Position = UDim2.fromOffset(16, 14),
                 Size = UDim2.fromOffset(50, 50),
-                BackgroundColor3 = Color3.fromRGB(20, 15, 25),
+                BackgroundColor3 = Color3.fromRGB(22, 14, 16),
                 BorderSizePixel = 0,
                 ZIndex = 3,
                 Parent = Body,
@@ -1947,14 +1947,14 @@ function NexvyrLibrary:CreateWindow(cfg)
     local FLOAT_W = cfg.FloatWidth or 160
     local FLOAT_H = cfg.FloatHeight or 40
     local FloatBg = cfg.FloatImage
-    local FloatInk = Color3.fromRGB(240, 232, 246)
+    local FloatInk = Color3.fromRGB(247, 238, 238)
     local Float = New("CanvasGroup", {
         Name = "NexvyrFloat",
         Active = true,
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.new(0.5, 0, 0, 96),
         Size = UDim2.fromOffset(0, 0),
-        BackgroundColor3 = Color3.fromHex("#07060a"),
+        BackgroundColor3 = Color3.fromHex("#070606"),
         BorderSizePixel = 0,
         GroupTransparency = 1,
         Visible = false,
@@ -2742,8 +2742,8 @@ function NexvyrLibrary:CreateWindow(cfg)
         })
         local n = #btns
         for i, b in ipairs(btns) do
-            local base = b.Primary and Theme.Text or Color3.fromHex("#17111d")
-            local over = b.Primary and Color3.fromHex("#eadff2") or Color3.fromHex("#241c2c")
+            local base = b.Primary and Theme.Text or Color3.fromHex("#1b1113")
+            local over = b.Primary and Color3.fromHex("#efe3e4") or Color3.fromHex("#2a1c1f")
             local bt = New("TextButton", {
                 Text = b.Title or "OK",
                 AutoButtonColor = false,
@@ -3357,7 +3357,7 @@ function NexvyrLibrary:CreateWindow(cfg)
                 Tween(st, 0.7, { Transparency = 0.92 })
             end
             local base = wrap.BackgroundColor3
-            wrap.BackgroundColor3 = Color3.fromHex("#2f2537")
+            wrap.BackgroundColor3 = Color3.fromHex("#35262a")
             Tween(wrap, 0.7, { BackgroundColor3 = base })
         end
         function obj:Destroy()
@@ -3631,7 +3631,7 @@ function NexvyrLibrary:CreateWindow(cfg)
                     Text = cfg.Desc,
                     Font = Fonts.Body,
                     TextSize = 16,
-                    TextColor3 = Color3.fromRGB(162, 146, 178),
+                    TextColor3 = Color3.fromRGB(176, 150, 154),
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Parent = h,
                 })
@@ -3748,7 +3748,7 @@ function NexvyrLibrary:CreateWindow(cfg)
                     Corner(bt, 8)
                     Stroke(bt, 0.9)
                     New("UIPadding", { PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12), Parent = bt })
-                    Hover(bt, Theme.Bg, Color3.fromHex("#17111d"))
+                    Hover(bt, Theme.Bg, Color3.fromHex("#1b1113"))
                     bt.MouseButton1Click:Connect(function()
                         Safe(b.Callback)
                     end)
@@ -3760,13 +3760,15 @@ function NexvyrLibrary:CreateWindow(cfg)
             cfg = cfg or {}
             local primary = cfg.Variant == "Primary"
             local f, title, desc, row, bg, wrap = ElementBase(self, cfg, (cfg.Icon and 26 or 0) + (cfg.Key ~= nil and 76 or 0), "TextButton", true)
-            local base, over, press = Theme.Element, Theme.ElementHover, Color3.fromHex("#2f2537")
+            local base, over, press = Theme.Element, Theme.ElementHover, Color3.fromHex("#35262a")
             if primary then
-                base, over, press = Theme.Text, Color3.fromHex("#eadff2"), Color3.fromHex("#cdbcd9")
+                base = Theme.Accent
+                over = Theme.Accent:Lerp(Color3.new(1, 1, 1), 0.14)
+                press = Theme.Accent:Lerp(Color3.new(0, 0, 0), 0.22)
                 bg.BackgroundColor3 = base
                 bg.BackgroundTransparency = 0
-                title.TextColor3 = Theme.Bg
-                desc.TextColor3 = Color3.fromHex("#6b5b7a")
+                title.TextColor3 = Theme.Text
+                desc.TextColor3 = Theme.Text
             end
             if cfg.Color and not primary then
                 base = cfg.Color
@@ -3791,7 +3793,7 @@ function NexvyrLibrary:CreateWindow(cfg)
                     AnchorPoint = Vector2.new(0.5, 0.5),
                     Position = UDim2.fromScale(0.5, 0.5),
                     Size = UDim2.fromOffset(16, 16),
-                    ImageColor3 = cfg.IconColor or (primary and Theme.Bg or Theme.Sub),
+                    ImageColor3 = cfg.IconColor or (primary and Theme.Text or Theme.Sub),
                     Parent = ih,
                 })
                 if not ApplyIcon(ic, cfg.Icon) then
@@ -3908,9 +3910,9 @@ function NexvyrLibrary:CreateWindow(cfg)
             Stroke(cb, 0.9)
             local ch = New("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = cb })
             BuildIcon(ch, "copy", 13)
-            Hover(cb, Theme.Bg, Color3.fromHex("#17111d"))
+            Hover(cb, Theme.Bg, Color3.fromHex("#1b1113"))
             local box = New("Frame", {
-                BackgroundColor3 = Color3.fromHex("#0a070d"),
+                BackgroundColor3 = Color3.fromHex("#0a0708"),
                 BorderSizePixel = 0,
                 Size = UDim2.new(1, 0, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
@@ -3933,7 +3935,7 @@ function NexvyrLibrary:CreateWindow(cfg)
                 Text = text,
                 Font = Fonts.Mono,
                 TextSize = 13,
-                TextColor3 = Color3.fromHex("#d6c8e0"),
+                TextColor3 = Color3.fromHex("#deccce"),
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextYAlignment = Enum.TextYAlignment.Top,
                 TextWrapped = true,
@@ -3968,7 +3970,7 @@ function NexvyrLibrary:CreateWindow(cfg)
             local obj = {}
             local render, burst
             local pressed, hov = false, false
-            local offCol = Color3.fromHex("#a08fb0")
+            local offCol = Color3.fromHex("#b09a9e")
             local Q, B = Enum.EasingStyle.Quint, Enum.EasingStyle.Back
             if checkbox then
                 local box = New("Frame", {
@@ -4135,7 +4137,7 @@ function NexvyrLibrary:CreateWindow(cfg)
                 render(CanAnimate())
                 if changed and CanAnimate() then
                     burst()
-                    bg.BackgroundColor3 = Color3.fromHex("#241c2c")
+                    bg.BackgroundColor3 = Color3.fromHex("#2a1c1f")
                     Tween(bg, 0.5, { BackgroundColor3 = hov and Theme.ElementHover or Theme.Element }, Q)
                 end
                 if not silent then
@@ -4457,8 +4459,8 @@ function NexvyrLibrary:CreateWindow(cfg)
                 searchable = #values > 8
             end
             local MAXH, ROW, GAP = 176, 30, 3
-            local SEL_BG = Color3.fromHex("#241c2c")
-            local HOV_BG = Color3.fromHex("#17111d")
+            local SEL_BG = Color3.fromHex("#2a1c1f")
+            local HOV_BG = Color3.fromHex("#1b1113")
             local f, title, desc, row, bg, wrap = ElementBase(self, cfg, 160)
             local rowStroke = bg:FindFirstChildOfClass("UIStroke")
             local fl = f:FindFirstChildOfClass("UIListLayout")
@@ -5791,7 +5793,7 @@ function NexvyrLibrary:CreateWindow(cfg)
             local items = cfg.Items or {}
             local tile = cfg.TileSize or 92
             local radius = cfg.Radius or 14
-            local picked = Color3.fromRGB(200, 168, 228)
+            local picked = Color3.fromRGB(212, 36, 59)
             if typeof(cfg.SelectedColor) == "Color3" then
                 picked = cfg.SelectedColor
             end
@@ -6252,10 +6254,10 @@ function NexvyrLibrary:CreateWindow(cfg)
             Size = UDim2.fromScale(1, 1),
             Parent = btn,
         })
-        local IdleText = PhotoTabs and Color3.fromRGB(232, 222, 240) or Theme.Sub
+        local IdleText = PhotoTabs and Color3.fromRGB(240, 228, 228) or Theme.Sub
         local TabBg = New("Frame", {
             Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = PhotoTabs and Color3.fromRGB(26, 19, 32) or Theme.Accent,
+            BackgroundColor3 = PhotoTabs and Color3.fromRGB(32, 20, 22) or Theme.Accent,
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ZIndex = 0,
@@ -6265,7 +6267,7 @@ function NexvyrLibrary:CreateWindow(cfg)
         local tabStroke, tabTop, accentBar, tabGlow
         if PhotoTabs then
             tabStroke = New("UIStroke", {
-                Color = Color3.fromRGB(86, 72, 100),
+                Color = Color3.fromRGB(100, 66, 72),
                 Thickness = 1,
                 Transparency = 1,
                 ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -6274,7 +6276,7 @@ function NexvyrLibrary:CreateWindow(cfg)
             tabTop = New("Frame", {
                 Position = UDim2.fromOffset(10, 0),
                 Size = UDim2.new(1, -20, 0, 1),
-                BackgroundColor3 = Color3.fromRGB(102, 86, 116),
+                BackgroundColor3 = Color3.fromRGB(116, 84, 90),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 ZIndex = 1,
@@ -6497,7 +6499,7 @@ function NexvyrLibrary:CreateWindow(cfg)
             end
             self.Selected = true
             if self._Mount then self:_Mount() end
-            Tween(TabBg, 0.2, { BackgroundTransparency = PhotoTabs and 0.05 or 0.86 })
+            Tween(TabBg, 0.2, { BackgroundTransparency = PhotoTabs and 0.05 or 0.78 })
             if PhotoTabs then
                 Tween(tabStroke, 0.2, { Transparency = 0.6 })
                 Tween(tabTop, 0.2, { BackgroundTransparency = 0.45 })
